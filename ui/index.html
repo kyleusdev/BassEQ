@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="ru" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SubGain — Басс буст для Windows</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar" id="topbar">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <span class="brand-name">SubGain</span>
+        <span class="engine-badge" id="engineBadge" title="Состояние системного аудиодвижка">Подключение</span>
+      </div>
+
+      <div class="window-actions">
+        <button type="button" class="icon-btn" id="themeBtn" aria-label="Переключить тему" title="Светлая / тёмная тема">
+          <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <circle cx="8" cy="8" r="3.2" stroke="currentColor" stroke-width="1.4"/>
+            <path d="M8 1.5V3M8 13V14.5M1.5 8H3M13 8H14.5M3.4 3.4L4.5 4.5M11.5 11.5L12.6 12.6M12.6 3.4L11.5 4.5M4.5 11.5L3.4 12.6" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+          </svg>
+        </button>
+        <button type="button" class="icon-btn" id="trayBtn" aria-label="Свернуть в трей" title="Свернуть в трей">
+          <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <path d="M3 10.5H13M8 3.5V8.5M5.5 6.5L8 9L10.5 6.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </button>
+        <button type="button" class="icon-btn" id="minBtn" aria-label="Свернуть окно" title="Свернуть">
+          <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">
+            <path d="M2.5 7.5H11.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+          </svg>
+        </button>
+        <button type="button" class="icon-btn icon-btn-close" id="closeBtn" aria-label="Закрыть приложение" title="Закрыть">
+          <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">
+            <path d="M3.5 3.5L10.5 10.5M10.5 3.5L3.5 10.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <main class="main-panel">
+      <!-- Real-time EQ response & live WASAPI sub-bass spectrum -->
+      <section class="plot-section" aria-label="Кривая усиления баса и спектр сигнала">
+        <div class="plot-header">
+          <span class="plot-meta" id="deviceSummary">Поиск аудиоустройства</span>
+          <span class="plot-readout" id="plotMetaReadout">85 Гц, лимитер</span>
+        </div>
+        <div class="plot-well">
+          <canvas id="eqCanvas" width="420" height="148" role="img" aria-label="График частотной характеристики басс-буста от 20 до 400 Гц"></canvas>
+          <span class="clip-flag" id="clipFlag" hidden>Пик</span>
+        </div>
+      </section>
+
+      <!-- Primary Control 1: Bass Boost -->
+      <section class="control-block" aria-labelledby="boostLabel">
+        <div class="control-head">
+          <div class="control-title-group">
+            <label for="boostSlider" id="boostLabel" class="control-label">Басс буст</label>
+            <output for="boostSlider" id="boostValue" class="control-value">+6.0 <span class="unit">дБ</span></output>
+          </div>
+          <button type="button" class="switch-btn" id="powerBtn" role="switch" aria-checked="true" aria-label="Включить или выключить басс буст">
+            <span class="switch-track" aria-hidden="true"><span class="switch-thumb"></span></span>
+            <span class="switch-text" id="powerText">Вкл</span>
+          </button>
+        </div>
+
+        <div class="fader-wrap">
+          <input
+            type="range"
+            id="boostSlider"
+            class="fader fader-accent"
+            min="0"
+            max="24"
+            step="0.5"
+            value="6"
+            aria-label="Уровень басс буста в децибелах"
+          >
+          <div class="fader-ticks" aria-hidden="true">
+            <span>0</span>
+            <span>+6</span>
+            <span>+12</span>
+            <span>+18</span>
+            <span>+24 дБ</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Primary Control 2: Master Volume -->
+      <section class="control-block" aria-labelledby="volumeLabel">
+        <div class="control-head">
+          <div class="control-title-group">
+            <label for="volumeSlider" id="volumeLabel" class="control-label">Громкость</label>
+            <output for="volumeSlider" id="volumeValue" class="control-value">50 <span class="unit">%</span></output>
+          </div>
+          <button type="button" class="mute-btn" id="muteBtn" aria-pressed="false">
+            <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+              <path d="M2.5 6.2H5.2L8.8 3.2V12.8L5.2 9.8H2.5V6.2Z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>
+              <path id="muteWave1" d="M11 5.6C11.9 6.5 11.9 9.5 11 10.4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+              <path id="muteWave2" d="M12.8 4C14.4 5.7 14.4 10.3 12.8 12" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+              <path id="muteSlash" d="M11 5.5L14.5 10.5M14.5 5.5L11 10.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" hidden/>
+            </svg>
+            <span id="muteText">Звук</span>
+          </button>
+        </div>
+
+        <div class="fader-wrap">
+          <input
+            type="range"
+            id="volumeSlider"
+            class="fader fader-neutral"
+            min="0"
+            max="100"
+            step="1"
+            value="50"
+            aria-label="Системная громкость Windows в процентах"
+          >
+          <div class="fader-ticks" aria-hidden="true">
+            <span>0</span>
+            <span>25</span>
+            <span>50</span>
+            <span>75</span>
+            <span>100</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Presets & Live Audition Strip -->
+      <section class="utility-strip" aria-label="Пресеты и прослушивание">
+        <div class="preset-group" role="group" aria-label="Пресеты баса">
+          <button type="button" class="preset-btn" data-boost="0" data-cutoff="85" aria-pressed="false">Плоский</button>
+          <button type="button" class="preset-btn" data-boost="5" data-cutoff="95" aria-pressed="false">Тёплый</button>
+          <button type="button" class="preset-btn" data-boost="10" data-cutoff="80" aria-pressed="false">Клуб</button>
+          <button type="button" class="preset-btn" data-boost="16" data-cutoff="65" aria-pressed="false">Саб</button>
+        </div>
+
+        <div class="audition-row">
+          <button type="button" class="action-btn" id="testToneBtn" aria-pressed="false">
+            <span class="action-glyph" aria-hidden="true">▶</span>
+            <span id="testToneLabel">Тест баса</span>
+          </button>
+          <button type="button" class="action-btn" id="pickFileBtn">
+            <span id="pickFileLabel">Открыть трек</span>
+          </button>
+          <button type="button" class="action-btn action-btn-stop" id="stopAuditionBtn" hidden>
+            Стоп
+          </button>
+        </div>
+        <p class="inline-notice" id="playbackNotice" hidden></p>
+      </section>
+
+      <!-- Inline System APO Notice (only shown when APO not installed / not writable) -->
+      <section class="apo-banner" id="apoBanner" hidden aria-label="Настройка системного басс буста">
+        <div class="apo-copy">
+          <p class="apo-text" id="apoMessage"></p>
+        </div>
+        <div class="apo-actions">
+          <button type="button" class="link-btn" id="installApoBtn">Скачать Equalizer APO</button>
+          <button type="button" class="link-btn link-btn-muted" id="refreshSystemBtn">Проверить снова</button>
+        </div>
+      </section>
+
+      <!-- Precision DSP & Output Settings Disclosure -->
+      <details class="settings-drawer" id="settingsDrawer">
+        <summary class="settings-summary">
+          <span>Тонкая настройка и устройства</span>
+          <svg class="chevron" width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">
+            <path d="M3.5 5.25L7 8.75L10.5 5.25" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </summary>
+
+        <div class="settings-body">
+          <div class="setting-row">
+            <div class="setting-head">
+              <label for="cutoffSlider" class="setting-label">Частота среза</label>
+              <output for="cutoffSlider" id="cutoffValue" class="setting-value">85 Гц</output>
+            </div>
+            <input
+              type="range"
+              id="cutoffSlider"
+              class="fader fader-compact"
+              min="40"
+              max="180"
+              step="5"
+              value="85"
+            >
+          </div>
+
+          <div class="setting-row setting-row-inline">
+            <label for="limiterCheck" class="setting-label">Защита от перегруза (лимитер)</label>
+            <input type="checkbox" id="limiterCheck" class="native-check" checked>
+          </div>
+
+          <div class="setting-row">
+            <label for="deviceSelect" class="setting-label">Устройство вывода</label>
+            <select id="deviceSelect" class="native-select"></select>
+          </div>
+
+          <div class="setting-row">
+            <label for="routingSourceSelect" class="setting-label">Маршрутизация WASAPI (без APO)</label>
+            <div class="routing-controls">
+              <select id="routingSourceSelect" class="native-select"></select>
+              <button type="button" class="action-btn" id="routingToggleBtn" aria-pressed="false">Запустить</button>
+            </div>
+            <p class="setting-hint">Перехватывает звук с выбранного виртуального устройства и выводит с басс-бустом на основное.</p>
+            <p class="inline-notice" id="routingNotice" hidden></p>
+          </div>
+        </div>
+      </details>
+    </main>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

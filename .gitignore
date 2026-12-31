@@ -1,0 +1,13 @@
+# .NET / Visual Studio
+bin/
+obj/
+dist/
+.vs/
+*.user
+*.suo
+*.cache
+
+# Local runtime / logs
+*.log
+.DS_Store
+Thumbs.db
