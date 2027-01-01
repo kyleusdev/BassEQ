@@ -32,7 +32,10 @@
     playbackNotice: document.getElementById("playbackNotice"),
     apoBanner: document.getElementById("apoBanner"),
     apoMessage: document.getElementById("apoMessage"),
+    apoProgressText: document.getElementById("apoProgressText"),
     installApoBtn: document.getElementById("installApoBtn"),
+    openConfiguratorBtn: document.getElementById("openConfiguratorBtn"),
+    restartAudioBtn: document.getElementById("restartAudioBtn"),
     refreshSystemBtn: document.getElementById("refreshSystemBtn"),
     cutoffSlider: document.getElementById("cutoffSlider"),
     cutoffValue: document.getElementById("cutoffValue"),
@@ -45,8 +48,8 @@
 
   let state = {
     enabled: true,
-    boostDb: 6.0,
-    cutoffHz: 85,
+    boostDb: 12.0,
+    cutoffHz: 90,
     limiterEnabled: true,
     volumePercent: 64,
     muted: false,
@@ -57,8 +60,10 @@
     apo: {
       installed: false,
       writable: false,
+      deviceHooked: false,
       configDirectory: null,
-      message: isHost ? "" : "Запустите SubGain.exe для управления системным аудио Windows."
+      configuratorPath: null,
+      message: ""
     },
     routingActive: false,
     routingSourceId: "",
@@ -82,12 +87,11 @@
     }
   }
 
-  // Exact biquad transfer function |H(e^jw)| matching Audio/BiquadBassBoost.cs
+  // Exact biquad transfer function |H(e^jw)| matching Audio/BiquadBassBoost.cs & EqualizerApoService.cs
   function evalBiquadGainDb(freqHz, boostDb, cutoffHz, enabled) {
     if (!enabled || boostDb <= 0.05) return 0;
     const fs = 48000;
 
-    // 1. Low-shelf biquad (S = 0.85)
     const a = Math.pow(10, boostDb / 40);
     const w0 = (2 * Math.PI * cutoffHz) / fs;
     const cosW0 = Math.cos(w0);
@@ -102,13 +106,12 @@
     const a1 = -2 * (a - 1 + (a + 1) * cosW0);
     const a2 = a + 1 + (a - 1) * cosW0 - twoSqrtAAlpha;
 
-    // 2. Sub-punch peaking filter
-    const pkGain = boostDb * 0.18;
-    const pkFc = Math.min(95, Math.max(32, cutoffHz * 0.62));
+    const pkGain = Math.min(9.0, boostDb * 0.28);
+    const pkFc = Math.min(95, Math.max(34, cutoffHz * 0.64));
     const pkA = Math.pow(10, pkGain / 40);
     const pkW0 = (2 * Math.PI * pkFc) / fs;
     const pkCos = Math.cos(pkW0);
-    const pkAlpha = Math.sin(pkW0) / (2 * 1.15);
+    const pkAlpha = Math.sin(pkW0) / (2 * 1.05);
 
     const pb0 = 1 + pkAlpha * pkA;
     const pb1 = -2 * pkCos;
@@ -150,7 +153,7 @@
     const rect = canvas.getBoundingClientRect();
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const w = Math.max(240, Math.round(rect.width));
-    const h = Math.max(120, Math.round(rect.height));
+    const h = Math.max(115, Math.round(rect.height));
 
     if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
       canvas.width = Math.round(w * dpr);
@@ -180,14 +183,14 @@
 
     const minF = 20;
     const maxF = 400;
-    const maxDb = 26;
+    const maxDb = 36;
     const minDb = -2;
 
     const freqToX = (f) => padLeft + (Math.log(f / minF) / Math.log(maxF / minF)) * plotW;
     const dbToY = (db) => padTop + ((maxDb - db) / (maxDb - minDb)) * plotH;
 
     // Horizontal dB gridlines
-    const dbTicks = [0, 6, 12, 18, 24];
+    const dbTicks = [0, 10, 20, 30];
     ctx.lineWidth = 1;
     ctx.font = '10px "Cascadia Mono", Consolas, monospace';
     ctx.textBaseline = "middle";
@@ -200,14 +203,14 @@
       ctx.lineTo(w - padRight, y);
       ctx.stroke();
 
-      if (db === 0 || db === 12 || db === 24) {
+      if (db === 0 || db === 15 || db === 20 || db === 30) {
         ctx.fillStyle = mutedColor;
         ctx.textAlign = "right";
         ctx.fillText(db === 0 ? "0" : `+${db}`, w - padRight - 2, y - 6);
       }
     }
 
-    // Vertical frequency ticks (kept clear of right-aligned dB labels)
+    // Vertical frequency ticks
     const fTicks = [30, 60, 100, 200];
     ctx.textAlign = "center";
     ctx.textBaseline = "top";
@@ -223,7 +226,7 @@
       ctx.fillText(`${f} Гц`, x, h - padBottom + 6);
     }
 
-    // Live WASAPI spectrum bars (drawn cleanly behind EQ curve)
+    // Live WASAPI spectrum bars behind EQ curve
     const barGap = 2;
     const barCount = spectrumBands.length;
     const barStep = plotW / barCount;
@@ -246,7 +249,7 @@
       ctx.fillRect(bx, by, bw, bh);
     }
 
-    // Cutoff frequency vertical guide
+    // Cutoff vertical guide
     const cutX = Math.round(freqToX(state.cutoffHz)) + 0.5;
     ctx.save();
     ctx.strokeStyle = state.enabled ? accentColor : mutedColor;
@@ -258,7 +261,7 @@
     ctx.stroke();
     ctx.restore();
 
-    // Exact Biquad Low-Shelf + Sub-Punch curve
+    // Curve fill
     const steps = 120;
     ctx.beginPath();
     for (let i = 0; i <= steps; i++) {
@@ -271,13 +274,12 @@
       else ctx.lineTo(x, y);
     }
 
-    // Subtle shaded area under active curve
     if (state.enabled && state.boostDb > 0.05) {
       ctx.save();
       ctx.lineTo(padLeft + plotW, baseY);
       ctx.lineTo(padLeft, baseY);
       ctx.closePath();
-      ctx.fillStyle = isLight ? "rgba(207, 61, 32, 0.10)" : "rgba(229, 77, 46, 0.12)";
+      ctx.fillStyle = isLight ? "rgba(207, 61, 32, 0.11)" : "rgba(229, 77, 46, 0.13)";
       ctx.fill();
       ctx.restore();
     }
@@ -297,11 +299,11 @@
     ctx.lineWidth = 2;
     ctx.stroke();
 
-    // Cutoff anchor point on curve
+    // Cutoff anchor point
     const cutGain = evalBiquadGainDb(state.cutoffHz, state.boostDb, state.cutoffHz, state.enabled);
     ctx.fillStyle = state.enabled && state.boostDb > 0.05 ? accentColor : inkColor;
     ctx.beginPath();
-    ctx.arc(cutX, dbToY(cutGain), 3.5, 0, Math.PI * 2);
+    ctx.arc(cutX, dbToY(Math.min(maxDb, cutGain)), 3.5, 0, Math.PI * 2);
     ctx.fill();
   }
 
@@ -316,21 +318,22 @@
   function syncUiFromState() {
     document.documentElement.dataset.theme = state.theme === "light" ? "light" : "dark";
 
-    // Engine badge (truthful status)
+    const apoReady = Boolean(state.apo && state.apo.installed && state.apo.writable && state.apo.deviceHooked);
+
     if (!isHost) {
       el.engineBadge.textContent = "Демо";
       el.engineBadge.dataset.mode = "idle";
-    } else if (state.apo && state.apo.installed && state.apo.writable) {
-      el.engineBadge.textContent = state.enabled ? "APO активен" : "APO байпас";
+    } else if (apoReady) {
+      el.engineBadge.textContent = state.enabled ? "Системный бас" : "Байпас";
       el.engineBadge.dataset.mode = state.enabled ? "active" : "idle";
     } else if (state.routingActive) {
       el.engineBadge.textContent = "WASAPI DSP";
       el.engineBadge.dataset.mode = "active";
-    } else if (state.testTonePlaying || state.filePlaying) {
-      el.engineBadge.textContent = "Локальный DSP";
-      el.engineBadge.dataset.mode = "active";
+    } else if (state.apo && state.apo.installed && !state.apo.deviceHooked) {
+      el.engineBadge.textContent = "Нужна привязка";
+      el.engineBadge.dataset.mode = "idle";
     } else {
-      el.engineBadge.textContent = "Громкость + DSP";
+      el.engineBadge.textContent = "Нет драйвера";
       el.engineBadge.dataset.mode = "idle";
     }
 
@@ -369,11 +372,10 @@
     // Presets active state
     for (const btn of el.presetBtns) {
       const pb = Number(btn.dataset.boost);
-      const pc = Number(btn.dataset.cutoff);
       const isMatch =
         pb === 0
           ? !state.enabled || state.boostDb <= 0.05
-          : state.enabled && Math.abs(state.boostDb - pb) < 0.25 && Math.abs(state.cutoffHz - pc) <= 5;
+          : state.enabled && Math.abs(state.boostDb - pb) < 0.25;
       btn.setAttribute("aria-pressed", String(isMatch));
     }
 
@@ -390,12 +392,15 @@
       el.playbackNotice.hidden = true;
     }
 
-    // Equalizer APO status banner
-    const showApoBanner = isHost && (!state.apo || !state.apo.installed || !state.apo.writable);
+    // Equalizer APO setup banner (shown until APO is installed, writable, and attached to current headphones)
+    const showApoBanner = isHost && !apoReady && !state.routingActive;
     el.apoBanner.hidden = !showApoBanner;
     if (showApoBanner && state.apo) {
       el.apoMessage.textContent = state.apo.message;
-      el.installApoBtn.hidden = state.apo.installed;
+      const installed = Boolean(state.apo.installed);
+      el.installApoBtn.hidden = installed;
+      el.openConfiguratorBtn.hidden = !installed || !state.apo.configuratorPath;
+      el.restartAudioBtn.hidden = !installed;
     }
 
     // Fine-tuning drawer controls
@@ -406,7 +411,6 @@
     el.cutoffValue.textContent = `${Math.round(state.cutoffHz)} Гц`;
     el.limiterCheck.checked = Boolean(state.limiterEnabled);
 
-    // Populate audio device selectors
     populateDeviceSelect(el.deviceSelect, state.devices, state.activeDeviceId);
     populateDeviceSelect(
       el.routingSourceSelect,
@@ -492,9 +496,13 @@
   el.boostSlider.addEventListener("wheel", (e) => {
     e.preventDefault();
     const delta = e.deltaY < 0 ? 0.5 : -0.5;
-    const next = Math.min(24, Math.max(0, Math.round((state.boostDb + delta) * 2) / 2));
+    const next = Math.min(30, Math.max(0, Math.round((state.boostDb + delta) * 2) / 2));
     state.boostDb = next;
     el.boostSlider.value = String(next);
+    if (!state.enabled && next > 0) {
+      state.enabled = true;
+      send("setEnabled", { value: true });
+    }
     syncUiFromState();
     send("setBoost", { value: next });
   }, { passive: false });
@@ -553,7 +561,16 @@
 
   el.pickFileBtn.addEventListener("click", () => send("pickAudioFile"));
   el.stopAuditionBtn.addEventListener("click", () => send("stopAudition"));
-  el.installApoBtn.addEventListener("click", () => send("openApoDownload"));
+
+  el.installApoBtn.addEventListener("click", () => {
+    el.installApoBtn.disabled = true;
+    el.apoProgressText.textContent = "Подготовка загрузки Equalizer APO…";
+    el.apoProgressText.hidden = false;
+    send("installApo");
+  });
+
+  el.openConfiguratorBtn.addEventListener("click", () => send("openConfigurator"));
+  el.restartAudioBtn.addEventListener("click", () => send("restartAudio"));
   el.refreshSystemBtn.addEventListener("click", () => send("refreshSystem"));
 
   el.cutoffSlider.addEventListener("pointerdown", () => { draggingCutoff = true; });
@@ -580,10 +597,9 @@
     send("toggleRouting", { sourceDeviceId: el.routingSourceSelect.value });
   });
 
-  // Keyboard shortcuts
   window.addEventListener("keydown", (e) => {
     const tag = document.activeElement?.tagName;
-    if (tag === "SELECT" || tag === "INPUT" && document.activeElement.type !== "range") return;
+    if (tag === "SELECT" || (tag === "INPUT" && document.activeElement.type !== "range")) return;
 
     if (e.code === "KeyB" && !e.ctrlKey && !e.altKey) {
       e.preventDefault();
@@ -604,6 +620,12 @@
       if (msg.type === "state" && msg.payload) {
         state = { ...state, ...msg.payload };
         syncUiFromState();
+      } else if (msg.type === "apoProgress" && msg.payload) {
+        el.apoProgressText.textContent = msg.payload.text || "";
+        el.apoProgressText.hidden = !msg.payload.text;
+        if (msg.payload.done) {
+          el.installApoBtn.disabled = false;
+        }
       } else if (msg.type === "spectrum" && msg.payload) {
         const bands = msg.payload.bands;
         if (Array.isArray(bands) && bands.length === spectrumBands.length) {

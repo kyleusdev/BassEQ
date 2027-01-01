@@ -49,7 +49,7 @@ public sealed class BiquadBassBoost : ISampleProvider
     public void UpdateParameters(bool enabled, float boostDb, float cutoffHz, bool limiterEnabled, float outputGain = 1.0f)
     {
         _enabled = enabled;
-        _boostDb = Math.Clamp(boostDb, 0f, 24f);
+        _boostDb = Math.Clamp(boostDb, 0f, 30f);
         _cutoffHz = Math.Clamp(cutoffHz, 40f, 180f);
         _limiterEnabled = limiterEnabled;
         _outputGain = Math.Clamp(outputGain, 0f, 1.5f);
@@ -88,13 +88,13 @@ public sealed class BiquadBassBoost : ISampleProvider
         double a1 = -2.0 * ((a - 1.0) + (a + 1.0) * cosW0);
         double a2 = (a + 1.0) + (a - 1.0) * cosW0 - twoSqrtAAlpha;
 
-        // 2. Subtle sub-punch peaking filter around 0.62 * cutoff for tighter low-end articulation
-        double pkGain = boost * 0.18;
-        double pkFc = Math.Clamp(fc * 0.62, 32.0, 95.0);
+        // 2. Physical sub-punch peaking filter around 0.64 * cutoff
+        double pkGain = Math.Min(9.0, boost * 0.28);
+        double pkFc = Math.Clamp(fc * 0.64, 34.0, 95.0);
         double pkA = Math.Pow(10.0, pkGain / 40.0);
         double pkW0 = 2.0 * Math.PI * pkFc / fs;
         double pkCos = Math.Cos(pkW0);
-        double pkAlpha = Math.Sin(pkW0) / (2.0 * 1.15);
+        double pkAlpha = Math.Sin(pkW0) / (2.0 * 1.05);
 
         double pb0 = 1.0 + pkAlpha * pkA;
         double pb1 = -2.0 * pkCos;
@@ -103,8 +103,8 @@ public sealed class BiquadBassBoost : ISampleProvider
         double pa1 = -2.0 * pkCos;
         double pa2 = 1.0 - pkAlpha / pkA;
 
-        // Auto-headroom preamp trim when limiter is on
-        double preampDb = _limiterEnabled ? -(boost * 0.38) : 0.0;
+        // Restrained preamp trim when limiter is on so bass hits hard without crushing mids
+        double preampDb = _limiterEnabled ? -Math.Min(6.5, boost * 0.24) : 0.0;
         float preampLin = (float)Math.Pow(10.0, preampDb / 20.0);
 
         lock (_coeffLock)

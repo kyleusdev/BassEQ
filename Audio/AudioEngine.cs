@@ -132,7 +132,7 @@ public sealed class AudioEngine : IDisposable
                 ActiveDeviceId: devId,
                 ActiveDeviceName: devName,
                 Devices: devices,
-                Apo: _apo.Detect(),
+                Apo: _apo.Detect(devId, devName),
                 RoutingActive: _routingOut != null,
                 RoutingSourceId: _routingSourceId ?? _settings.LoopbackSourceDeviceId,
                 RoutingError: _routingError,
@@ -149,7 +149,7 @@ public sealed class AudioEngine : IDisposable
         lock (_stateLock)
         {
             if (enabled.HasValue) _settings.Enabled = enabled.Value;
-            if (boostDb.HasValue) _settings.BoostDb = Math.Clamp(MathF.Round(boostDb.Value * 2f) / 2f, 0f, 24f);
+            if (boostDb.HasValue) _settings.BoostDb = Math.Clamp(MathF.Round(boostDb.Value * 2f) / 2f, 0f, 30f);
             if (cutoffHz.HasValue) _settings.CutoffHz = Math.Clamp(MathF.Round(cutoffHz.Value), 40f, 180f);
             if (limiterEnabled.HasValue) _settings.LimiterEnabled = limiterEnabled.Value;
 
@@ -734,12 +734,32 @@ public sealed class AudioEngine : IDisposable
         return list;
     }
 
+    public Task<(bool Success, string Message)> InstallApoAsync(Action<int, string> onProgress)
+        => _apo.DownloadAndLaunchInstallerAsync(onProgress);
+
+    public (bool Success, string Message) LaunchApoConfigurator()
+    {
+        string? devId;
+        string? devName;
+        lock (_stateLock)
+        {
+            devId = _activeDevice?.ID;
+            devName = _activeDevice?.FriendlyName;
+        }
+        return _apo.LaunchConfigurator(devId, devName);
+    }
+
+    public (bool Success, string Message) RestartWindowsAudio()
+        => _apo.RestartWindowsAudioService();
+
     private void SyncApoSilent()
     {
-        var status = _apo.Detect();
+        string? devId = _activeDevice?.ID;
+        string? devName = _activeDevice?.FriendlyName;
+        var status = _apo.Detect(devId, devName);
         if (status.Installed && status.Writable)
         {
-            _apo.Apply(_settings.Enabled, _settings.BoostDb, _settings.CutoffHz, _settings.LimiterEnabled);
+            _apo.Apply(_settings.Enabled, _settings.BoostDb, _settings.CutoffHz, _settings.LimiterEnabled, devId, devName);
         }
     }
 

@@ -6,8 +6,8 @@ namespace SubGain.Audio;
 public sealed class AppSettings
 {
     public bool Enabled { get; set; } = true;
-    public float BoostDb { get; set; } = 6.0f;
-    public float CutoffHz { get; set; } = 85.0f;
+    public float BoostDb { get; set; } = 12.0f;
+    public float CutoffHz { get; set; } = 90.0f;
     public bool LimiterEnabled { get; set; } = true;
     public string Theme { get; set; } = "dark";
     public string? SelectedDeviceId { get; set; }
@@ -26,7 +26,7 @@ public sealed class AppSettings
                 var loaded = JsonSerializer.Deserialize<AppSettings>(json);
                 if (loaded != null)
                 {
-                    loaded.BoostDb = Math.Clamp(loaded.BoostDb, 0f, 24f);
+                    loaded.BoostDb = Math.Clamp(loaded.BoostDb, 0f, 30f);
                     loaded.CutoffHz = Math.Clamp(loaded.CutoffHz, 40f, 180f);
                     return loaded;
                 }

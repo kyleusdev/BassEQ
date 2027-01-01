@@ -41,14 +41,26 @@
     </header>
 
     <main class="main-panel">
+      <!-- 1-click System Bass Boost Driver Setup (shown only until Equalizer APO is installed & hooked) -->
+      <section class="apo-banner" id="apoBanner" hidden aria-label="Подключение системного басс буста">
+        <p class="apo-text" id="apoMessage"></p>
+        <p class="apo-progress" id="apoProgressText" hidden></p>
+        <div class="apo-actions">
+          <button type="button" class="primary-btn" id="installApoBtn">Установить драйвер басс-буста</button>
+          <button type="button" class="primary-btn" id="openConfiguratorBtn" hidden>Подключить наушники</button>
+          <button type="button" class="secondary-btn" id="restartAudioBtn" hidden>Перезапустить звук</button>
+          <button type="button" class="link-btn link-btn-muted" id="refreshSystemBtn">Обновить</button>
+        </div>
+      </section>
+
       <!-- Real-time EQ response & live WASAPI sub-bass spectrum -->
       <section class="plot-section" aria-label="Кривая усиления баса и спектр сигнала">
         <div class="plot-header">
           <span class="plot-meta" id="deviceSummary">Поиск аудиоустройства</span>
-          <span class="plot-readout" id="plotMetaReadout">85 Гц, лимитер</span>
+          <span class="plot-readout" id="plotMetaReadout">90 Гц, лимитер</span>
         </div>
         <div class="plot-well">
-          <canvas id="eqCanvas" width="420" height="148" role="img" aria-label="График частотной характеристики басс-буста от 20 до 400 Гц"></canvas>
+          <canvas id="eqCanvas" width="420" height="132" role="img" aria-label="График частотной характеристики басс-буста от 20 до 400 Гц"></canvas>
           <span class="clip-flag" id="clipFlag" hidden>Пик</span>
         </div>
       </section>
@@ -58,7 +70,7 @@
         <div class="control-head">
           <div class="control-title-group">
             <label for="boostSlider" id="boostLabel" class="control-label">Басс буст</label>
-            <output for="boostSlider" id="boostValue" class="control-value">+6.0 <span class="unit">дБ</span></output>
+            <output for="boostSlider" id="boostValue" class="control-value">+12.0 <span class="unit">дБ</span></output>
           </div>
           <button type="button" class="switch-btn" id="powerBtn" role="switch" aria-checked="true" aria-label="Включить или выключить басс буст">
             <span class="switch-track" aria-hidden="true"><span class="switch-thumb"></span></span>
@@ -72,9 +84,9 @@
             id="boostSlider"
             class="fader fader-accent"
             min="0"
-            max="24"
+            max="30"
             step="0.5"
-            value="6"
+            value="12"
             aria-label="Уровень басс буста в децибелах"
           >
           <div class="fader-ticks" aria-hidden="true">
@@ -82,7 +94,8 @@
             <span>+6</span>
             <span>+12</span>
             <span>+18</span>
-            <span>+24 дБ</span>
+            <span>+24</span>
+            <span>+30 дБ</span>
           </div>
         </div>
       </section>
@@ -92,7 +105,7 @@
         <div class="control-head">
           <div class="control-title-group">
             <label for="volumeSlider" id="volumeLabel" class="control-label">Громкость</label>
-            <output for="volumeSlider" id="volumeValue" class="control-value">50 <span class="unit">%</span></output>
+            <output for="volumeSlider" id="volumeValue" class="control-value">64 <span class="unit">%</span></output>
           </div>
           <button type="button" class="mute-btn" id="muteBtn" aria-pressed="false">
             <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true">
@@ -113,7 +126,7 @@
             min="0"
             max="100"
             step="1"
-            value="50"
+            value="64"
             aria-label="Системная громкость Windows в процентах"
           >
           <div class="fader-ticks" aria-hidden="true">
@@ -126,45 +139,21 @@
         </div>
       </section>
 
-      <!-- Presets & Live Audition Strip -->
-      <section class="utility-strip" aria-label="Пресеты и прослушивание">
-        <div class="preset-group" role="group" aria-label="Пресеты баса">
-          <button type="button" class="preset-btn" data-boost="0" data-cutoff="85" aria-pressed="false">Плоский</button>
-          <button type="button" class="preset-btn" data-boost="5" data-cutoff="95" aria-pressed="false">Тёплый</button>
-          <button type="button" class="preset-btn" data-boost="10" data-cutoff="80" aria-pressed="false">Клуб</button>
-          <button type="button" class="preset-btn" data-boost="16" data-cutoff="65" aria-pressed="false">Саб</button>
-        </div>
-
-        <div class="audition-row">
-          <button type="button" class="action-btn" id="testToneBtn" aria-pressed="false">
-            <span class="action-glyph" aria-hidden="true">▶</span>
-            <span id="testToneLabel">Тест баса</span>
-          </button>
-          <button type="button" class="action-btn" id="pickFileBtn">
-            <span id="pickFileLabel">Открыть трек</span>
-          </button>
-          <button type="button" class="action-btn action-btn-stop" id="stopAuditionBtn" hidden>
-            Стоп
-          </button>
-        </div>
-        <p class="inline-notice" id="playbackNotice" hidden></p>
-      </section>
-
-      <!-- Inline System APO Notice (only shown when APO not installed / not writable) -->
-      <section class="apo-banner" id="apoBanner" hidden aria-label="Настройка системного басс буста">
-        <div class="apo-copy">
-          <p class="apo-text" id="apoMessage"></p>
-        </div>
-        <div class="apo-actions">
-          <button type="button" class="link-btn" id="installApoBtn">Скачать Equalizer APO</button>
-          <button type="button" class="link-btn link-btn-muted" id="refreshSystemBtn">Проверить снова</button>
+      <!-- Instant Bass Presets -->
+      <section class="utility-strip" aria-label="Уровни басс буста">
+        <div class="preset-group" role="group" aria-label="Пресеты басс буста">
+          <button type="button" class="preset-btn" data-boost="0" data-cutoff="90" aria-pressed="false">0 дБ</button>
+          <button type="button" class="preset-btn" data-boost="6" data-cutoff="95" aria-pressed="false">+6 дБ</button>
+          <button type="button" class="preset-btn" data-boost="12" data-cutoff="90" aria-pressed="false">+12 дБ</button>
+          <button type="button" class="preset-btn" data-boost="18" data-cutoff="80" aria-pressed="false">+18 дБ</button>
+          <button type="button" class="preset-btn" data-boost="24" data-cutoff="75" aria-pressed="false">+24 дБ</button>
         </div>
       </section>
 
-      <!-- Precision DSP & Output Settings Disclosure -->
+      <!-- Precision DSP, Output Devices & Local Audition Disclosure -->
       <details class="settings-drawer" id="settingsDrawer">
         <summary class="settings-summary">
-          <span>Тонкая настройка и устройства</span>
+          <span>Настройки DSP, устройства и тест</span>
           <svg class="chevron" width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">
             <path d="M3.5 5.25L7 8.75L10.5 5.25" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
           </svg>
@@ -174,7 +163,7 @@
           <div class="setting-row">
             <div class="setting-head">
               <label for="cutoffSlider" class="setting-label">Частота среза</label>
-              <output for="cutoffSlider" id="cutoffValue" class="setting-value">85 Гц</output>
+              <output for="cutoffSlider" id="cutoffValue" class="setting-value">90 Гц</output>
             </div>
             <input
               type="range"
@@ -183,7 +172,7 @@
               min="40"
               max="180"
               step="5"
-              value="85"
+              value="90"
             >
           </div>
 
@@ -198,12 +187,28 @@
           </div>
 
           <div class="setting-row">
-            <label for="routingSourceSelect" class="setting-label">Маршрутизация WASAPI (без APO)</label>
+            <span class="setting-label">Проверка баса (встроенный DSP)</span>
+            <div class="audition-row">
+              <button type="button" class="action-btn" id="testToneBtn" aria-pressed="false">
+                <span class="action-glyph" aria-hidden="true">▶</span>
+                <span id="testToneLabel">Тест баса</span>
+              </button>
+              <button type="button" class="action-btn" id="pickFileBtn">
+                <span id="pickFileLabel">Открыть трек</span>
+              </button>
+              <button type="button" class="action-btn action-btn-stop" id="stopAuditionBtn" hidden>
+                Стоп
+              </button>
+            </div>
+            <p class="inline-notice" id="playbackNotice" hidden></p>
+          </div>
+
+          <div class="setting-row">
+            <label for="routingSourceSelect" class="setting-label">Маршрутизация WASAPI (через виртуальный кабель)</label>
             <div class="routing-controls">
               <select id="routingSourceSelect" class="native-select"></select>
               <button type="button" class="action-btn" id="routingToggleBtn" aria-pressed="false">Запустить</button>
             </div>
-            <p class="setting-hint">Перехватывает звук с выбранного виртуального устройства и выводит с басс-бустом на основное.</p>
             <p class="inline-notice" id="routingNotice" hidden></p>
           </div>
         </div>

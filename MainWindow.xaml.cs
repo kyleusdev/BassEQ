@@ -27,8 +27,10 @@ public partial class MainWindow : Window
     };
 
     private Forms.NotifyIcon? _trayIcon;
+    private System.Windows.Threading.DispatcherTimer? _apoPollTimer;
     private bool _webViewReady;
     private bool _isExiting;
+    private bool _installingApo;
 
     public MainWindow()
     {
@@ -79,9 +81,38 @@ public partial class MainWindow : Window
         {
             _webViewReady = true;
             PostToWeb("state", _audio.GetSnapshot());
+            StartApoWatchIfNeeded();
         };
 
         core.Navigate("https://subgain.local/index.html");
+    }
+
+    private void StartApoWatchIfNeeded()
+    {
+        var snap = _audio.GetSnapshot();
+        if (snap.Apo.Installed && snap.Apo.Writable && snap.Apo.DeviceHooked) return;
+
+        if (_apoPollTimer == null)
+        {
+            _apoPollTimer = new System.Windows.Threading.DispatcherTimer
+            {
+                Interval = TimeSpan.FromSeconds(2.5)
+            };
+            _apoPollTimer.Tick += (_, _) =>
+            {
+                var current = _audio.GetSnapshot();
+                if (current.Apo.Installed && current.Apo.Writable && current.Apo.DeviceHooked)
+                {
+                    _audio.RefreshDevicesAndApo();
+                    _apoPollTimer?.Stop();
+                }
+                else
+                {
+                    PostToWeb("state", current);
+                }
+            };
+        }
+        _apoPollTimer.Start();
     }
 
     private void OnWebMessageReceived(object? sender, CoreWebView2WebMessageReceivedEventArgs e)
@@ -159,6 +190,50 @@ public partial class MainWindow : Window
 
                 case "refreshSystem":
                     _audio.RefreshDevicesAndApo();
+                    break;
+
+                case "installApo":
+                    if (_installingApo) break;
+                    _installingApo = true;
+                    StartApoWatchIfNeeded();
+                    _ = Task.Run(async () =>
+                    {
+                        try
+                        {
+                            var res = await _audio.InstallApoAsync((pct, text) =>
+                            {
+                                PostToWeb("apoProgress", new { percent = pct, text, done = false, error = false });
+                            });
+                            PostToWeb("apoProgress", new { percent = res.Success ? 100 : 0, text = res.Message, done = true, error = !res.Success });
+                            _audio.RefreshDevicesAndApo();
+                        }
+                        finally
+                        {
+                            _installingApo = false;
+                        }
+                    });
+                    break;
+
+                case "openConfigurator":
+                    {
+                        StartApoWatchIfNeeded();
+                        var res = _audio.LaunchApoConfigurator();
+                        PostToWeb("apoProgress", new { percent = 100, text = res.Message, done = true, error = !res.Success });
+                    }
+                    break;
+
+                case "restartAudio":
+                    {
+                        StartApoWatchIfNeeded();
+                        var res = _audio.RestartWindowsAudio();
+                        PostToWeb("apoProgress", new { percent = 100, text = res.Message, done = true, error = !res.Success });
+                        _ = Task.Run(async () =>
+                        {
+                            await Task.Delay(3500);
+                            _audio.SelectDevice(null);
+                            _audio.RefreshDevicesAndApo();
+                        });
+                    }
                     break;
 
                 case "openApoDownload":
@@ -299,6 +374,7 @@ public partial class MainWindow : Window
         {
             _isExiting = true;
         }
+        _apoPollTimer?.Stop();
         _audio.Dispose();
         if (_trayIcon != null)
         {
