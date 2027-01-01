@@ -7,10 +7,10 @@ using System.Text.Json;
 using System.Windows;
 using System.Windows.Interop;
 using Microsoft.Web.WebView2.Core;
-using SubGain.Audio;
+using BassEQ.Audio;
 using Forms = System.Windows.Forms;
 
-namespace SubGain;
+namespace BassEQ;
 
 public partial class MainWindow : Window
 {
@@ -55,7 +55,7 @@ public partial class MainWindow : Window
 
         string userDataFolder = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "SubGain",
+            "BassEQ",
             "WebView2"
         );
         Directory.CreateDirectory(userDataFolder);
@@ -71,7 +71,7 @@ public partial class MainWindow : Window
 
         string uiFolder = Path.Combine(AppContext.BaseDirectory, "ui");
         core.SetVirtualHostNameToFolderMapping(
-            "subgain.local",
+            "basseq.local",
             uiFolder,
             CoreWebView2HostResourceAccessKind.Allow
         );
@@ -84,7 +84,7 @@ public partial class MainWindow : Window
             StartApoWatchIfNeeded();
         };
 
-        core.Navigate("https://subgain.local/index.html");
+        core.Navigate("https://basseq.local/index.html");
     }
 
     private void StartApoWatchIfNeeded()
@@ -315,7 +315,7 @@ public partial class MainWindow : Window
     {
         _trayIcon = new Forms.NotifyIcon
         {
-            Text = "SubGain — Басс буст",
+            Text = "BassEQ — Басс-буст эквалайзер",
             Icon = CreateHardwareTrayIcon(),
             Visible = true
         };
@@ -323,7 +323,7 @@ public partial class MainWindow : Window
         _trayIcon.DoubleClick += (_, _) => Dispatcher.Invoke(ShowFromTray);
 
         var menu = new Forms.ContextMenuStrip();
-        menu.Items.Add("Открыть SubGain", null, (_, _) => Dispatcher.Invoke(ShowFromTray));
+        menu.Items.Add("Открыть BassEQ", null, (_, _) => Dispatcher.Invoke(ShowFromTray));
         menu.Items.Add("Вкл / Выкл бас", null, (_, _) =>
         {
             var snap = _audio.GetSnapshot();

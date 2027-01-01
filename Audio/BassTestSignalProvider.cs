@@ -1,6 +1,6 @@
 using NAudio.Wave;
 
-namespace SubGain.Audio;
+namespace BassEQ.Audio;
 
 /// <summary>
 /// Generates a clean, musical low-frequency acoustic reference groove (deep kick + warm sub notes)

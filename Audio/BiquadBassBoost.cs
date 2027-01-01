@@ -1,6 +1,6 @@
 using NAudio.Wave;
 
-namespace SubGain.Audio;
+namespace BassEQ.Audio;
 
 /// <summary>
 /// Real-time 32-bit float Low-Shelf + Sub-Punch Biquad DSP processor with soft-clipping headroom protection.

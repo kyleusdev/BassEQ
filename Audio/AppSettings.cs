@@ -1,7 +1,7 @@
 using System.IO;
 using System.Text.Json;
 
-namespace SubGain.Audio;
+namespace BassEQ.Audio;
 
 public sealed class AppSettings
 {
@@ -14,7 +14,7 @@ public sealed class AppSettings
     public string? LoopbackSourceDeviceId { get; set; }
 
     private static string SettingsPath =>
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SubGain", "settings.json");
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "BassEQ", "settings.json");
 
     public static AppSettings Load()
     {

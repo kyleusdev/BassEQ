@@ -1,6 +1,6 @@
-# SubGain
+# BassEQ
 
-Minimalist bass boost and master volume controller for Windows (`.NET 10 WPF + Edge WebView2 + NAudio`).
+Minimalist bass boost equalizer and master volume controller for Windows (`.NET 10 WPF + Edge WebView2 + NAudio`).
 
 ## Features
 
@@ -10,7 +10,7 @@ Minimalist bass boost and master volume controller for Windows (`.NET 10 WPF + E
 - **Live EQ Curve & Sub-Bass Spectrum (`20–400 Hz`)** plotted from the exact biquad filter transfer function with real-time WASAPI loopback FFT metering.
 - **Instant dB Presets**: `0 dB`, `+6 dB`, `+12 dB`, `+18 dB`, `+24 dB`.
 - **System-Wide & Local DSP Modes**:
-  - **Equalizer APO integration** — automatically syncs `subgain_bass.txt` (included from `config.txt` without overwriting existing rules) for zero-latency system-wide bass boost across all Windows apps.
+  - **Equalizer APO integration** — automatically syncs `basseq_bass.txt` (included from `config.txt` without overwriting existing rules) for zero-latency system-wide bass boost across all Windows apps.
   - **Built-in 32-bit float Biquad DSP** — live WASAPI routing (virtual device to output), built-in sub-bass acoustic test groove, and local `.mp3`/`.wav`/`.flac`/`.m4a` auditioning.
 - **Dark & Light Themes** plus System Tray support.
 
@@ -24,7 +24,7 @@ Minimalist bass boost and master volume controller for Windows (`.NET 10 WPF + E
 
 ```powershell
 dotnet build -c Release
-.\bin\Release\net10.0-windows\SubGain.exe
+.\bin\Release\net10.0-windows\BassEQ.exe
 ```
 
 Or publish a portable folder into `dist/`:

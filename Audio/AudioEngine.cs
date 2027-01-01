@@ -5,7 +5,7 @@ using NAudio.Dsp;
 using NAudio.Wave;
 using NAudio.Wave.SampleProviders;
 
-namespace SubGain.Audio;
+namespace BassEQ.Audio;
 
 public sealed record AudioDeviceInfo(string Id, string Name, bool IsDefault);
 
